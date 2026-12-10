@@ -1,7 +1,10 @@
 package cn.edu.whut.sept.zuul;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
+import java.util.Random;
 
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
@@ -14,7 +17,7 @@ import java.util.Deque;
  * 接收用户输入，并将用户输入转换成命令后开始运行游戏。
  *
  * @author  Michael Kölling and David J. Barnes
- * @version 1.1
+ * @version 1.2
  */
 public class Game
 {
@@ -24,13 +27,32 @@ public class Game
     private Player player;
     /** 玩家到过的房间历史，用于支持back命令逐层回退。 */
     private final Deque<Room> previousRooms;
+    /** 地图中的全部房间，供随机传送使用。 */
+    private final List<Room> rooms;
+    /** 随机数生成器，用于随机传送。 */
+    private final Random random;
 
     /**
      * 创建游戏并初始化内部数据和解析器.
      */
     public Game()
     {
-        previousRooms = new ArrayDeque<>();
+        this(new Random());
+    }
+
+    /**
+     * 创建游戏并指定随机数生成器。
+     *
+     * <p>该构造方法便于在单元测试中传入固定种子的Random对象，
+     * 使随机传送的结果可复现。</p>
+     *
+     * @param random 随机数生成器
+     */
+    public Game(Random random)
+    {
+        this.random = random;
+        this.rooms = new ArrayList<>();
+        this.previousRooms = new ArrayDeque<>();
         createRooms();
         parser = new Parser();
     }
@@ -41,6 +63,7 @@ public class Game
     private void createRooms()
     {
         Room outside, theater, pub, lab, office;
+        TransportRoom transporter;
 
         // create the rooms
         outside = new Room("outside the main entrance of the university");
@@ -48,6 +71,7 @@ public class Game
         pub = new Room("in the campus pub");
         lab = new Room("in a computing lab");
         office = new Room("in the computing admin office");
+        transporter = new TransportRoom("in a teleport chamber, the air crackling with magic");
 
         // initialise room exits
         outside.setExit("east", theater);
@@ -57,6 +81,7 @@ public class Game
         theater.setExit("west", outside);
 
         pub.setExit("east", outside);
+        pub.setExit("north", transporter);
 
         lab.setExit("north", outside);
         lab.setExit("east", office);
@@ -69,6 +94,14 @@ public class Game
         pub.addItem(new Item("mug", "a beer mug", 2.0));
         lab.addItem(new Item("laptop", "a portable computer", 3.0));
         office.addItem(new Item("key", "an office key", 1.0));
+        office.addItem(new MagicCookie("cookie", "a magic cookie", 0.5, 2.0));
+
+        rooms.add(outside);
+        rooms.add(theater);
+        rooms.add(pub);
+        rooms.add(lab);
+        rooms.add(office);
+        rooms.add(transporter);
 
         player = new Player("player", outside, 5.0);
     }
@@ -143,12 +176,36 @@ public class Game
     /**
      * 把玩家移动到指定房间，并记录移动前的房间以便回退.
      *
+     * <p>如果目标房间是传送房间，玩家会被随机传送到地图中的另一个非传送房间。</p>
+     *
      * @param room 玩家将要进入的房间
      */
     public void setCurrentRoom(Room room)
     {
         previousRooms.push(player.getCurrentRoom());
         player.setCurrentRoom(room);
+
+        if(room instanceof TransportRoom) {
+            System.out.println("A mysterious force swirls around you and teleports you away!");
+            player.setCurrentRoom(randomDestination(room));
+        }
+    }
+
+    /**
+     * 从地图中随机选择一个可作为传送目标的房间。
+     *
+     * @param from 传送房间本身，不应作为目标
+     * @return 随机选中的目标房间
+     */
+    private Room randomDestination(Room from)
+    {
+        List<Room> candidates = new ArrayList<>();
+        for(Room room : rooms) {
+            if(room != from && !(room instanceof TransportRoom)) {
+                candidates.add(room);
+            }
+        }
+        return candidates.get(random.nextInt(candidates.size()));
     }
 
     /**

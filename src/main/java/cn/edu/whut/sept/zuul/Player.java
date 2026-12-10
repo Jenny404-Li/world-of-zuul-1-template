@@ -22,7 +22,7 @@ public class Player
     /** 玩家随身携带的物品，按物品名称索引。 */
     private final Map<String, Item> items;
     /** 玩家可携带物品的总重量上限。 */
-    private final double maxWeight;
+    private double maxWeight;
 
     /**
      * 创建一个玩家。
@@ -77,6 +77,16 @@ public class Player
     public double getMaxWeight()
     {
         return maxWeight;
+    }
+
+    /**
+     * 提升玩家的负重上限，用于魔法饼干等特殊物品的效果。
+     *
+     * @param delta 负重上限增量
+     */
+    public void increaseMaxWeight(double delta)
+    {
+        maxWeight += delta;
     }
 
     /**

@@ -32,7 +32,7 @@ public class GoCommand extends Command
         }
         else {
             game.setCurrentRoom(nextRoom);
-            System.out.println(nextRoom.getLongDescription());
+            System.out.println(game.getCurrentRoom().getLongDescription());
         }
 
         return false;
