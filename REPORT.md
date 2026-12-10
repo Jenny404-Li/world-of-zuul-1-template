@@ -70,6 +70,10 @@ classDiagram
         -double weight
         +describe() String
     }
+    class MagicCookie {
+        -double bonusWeight
+    }
+    class TransportRoom
     class Command {
         <<abstract>>
         #String secondWord
@@ -82,6 +86,7 @@ classDiagram
     class DropCommand
     class ItemsCommand
     class BackCommand
+    class EatCommand
     class QuitCommand
     class CommandWords {
         -Map~String,Command~ commands
@@ -101,6 +106,8 @@ classDiagram
     Player --> Room
     Player o-- Item
     Room o-- Item
+    Item <|-- MagicCookie
+    Room <|-- TransportRoom
     Parser --> CommandWords
     CommandWords o-- Command
     Command <|-- GoCommand
@@ -110,11 +117,14 @@ classDiagram
     Command <|-- DropCommand
     Command <|-- ItemsCommand
     Command <|-- BackCommand
+    Command <|-- EatCommand
     Command <|-- QuitCommand
     GoCommand ..> Game
     TakeCommand ..> Game
     DropCommand ..> Game
     BackCommand ..> Game
+    EatCommand ..> Game
+    Game ..> TransportRoom
 ```
 
 ## 二、设计改进：用命令模式替代 if-else 分派
@@ -142,7 +152,7 @@ classDiagram
 
 ## 三、功能扩充
 
-本次完成 3 项功能扩充，命令的注册方式统一通过 `CommandWords` 完成。
+本次共完成 5 项功能扩充，命令的注册方式统一通过 `CommandWords` 完成。
 
 ### 3.1 房间物品与 look 命令
 
@@ -182,6 +192,40 @@ You cannot carry the laptop: it would exceed your weight limit of 5.0kg.
 - 新增 `back` 命令调用 `Game.goBack()` 出栈并返回上一房间；重复执行可逐层回退，直到起点；
 - 位于起点时输出提示，不改变状态。
 
+### 3.4 魔法饼干与 eat 命令
+
+- 新增 `MagicCookie` 类，继承 `Item`，额外保存吃掉后提升的负重上限 `bonusWeight`；
+- 在办公室放置一块魔法饼干（0.5kg，提升 2.0kg 负重上限）；
+- 新增 `eat` 命令：可以吃掉背包中的饼干，也可以直接吃掉当前房间中的饼干；普通物品不可食用，会给出提示；
+- `Player` 增加 `increaseMaxWeight(double)`，吃掉饼干后负重上限由 5.0kg 提升到 7.0kg。
+
+示例：
+
+```text
+> take cookie
+You took the cookie (0.5kg).
+> eat cookie
+You eat the cookie. Your weight limit is now 7.0kg.
+```
+
+### 3.5 随机传送房间
+
+- 新增 `TransportRoom` 类，继承 `Room`，仅作为房间类型标记，不包含传送逻辑；
+- 在酒吧北侧新增一间传送室；
+- `Game` 维护全部房间列表 `List<Room>` 和随机数生成器 `Random`，当玩家进入 `TransportRoom` 时，`setCurrentRoom()` 会从非传送房间中随机选择一个作为目的地；
+- `Game` 增加带 `Random` 参数的构造方法，便于单元测试传入固定种子，使传送结果可复现。
+
+示例：
+
+```text
+> go north
+A mysterious force swirls around you and teleports you away!
+You are in a computing lab.
+Exits: east north
+```
+
+传送后仍可使用 `back` 命令回到进入传送室之前所在的房间。
+
 ## 四、代码规范与注释
 
 - 所有类、公共方法、字段均按 Javadoc 规范注释，包含用途说明、`@param`、`@return`、`@version`；
@@ -192,7 +236,7 @@ You cannot carry the laptop: it would exceed your weight limit of 5.0kg.
 
 ## 五、单元测试
 
-使用 JUnit 5 编写 5 个测试类，共 25 个测试用例，覆盖：
+使用 JUnit 5 编写 7 个测试类，共 31 个测试用例，覆盖：
 
 | 测试类 | 覆盖内容 |
 | --- | --- |
@@ -200,16 +244,18 @@ You cannot carry the laptop: it would exceed your weight limit of 5.0kg.
 | `PlayerTest` | 负重上限判断、拾取/丢弃后的重量变化、`drop all`、房间状态 |
 | `ParserTest` | `go`/`look`/`take`/`drop`/`items`/`back` 解析、未知与空输入返回 `null` |
 | `CommandTest` | 移动成功与失败、拾取、超重拒绝、丢弃、`drop all`、`back` 回退、`quit` 参数判断 |
+| `CookieTest` | 从背包/房间吃掉饼干后负重上限提升、普通物品不可食用、物品不存在 |
+| `TeleportTest` | 进入传送房间后随机跳转、传送后 `back` 返回原房间 |
 | `GameTest` | 脚本化输入驱动整局游戏，验证端到端输出 |
 
 测试结果：
 
 ```text
-Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
-JaCoCo 统计：行覆盖率约 89%，核心类 `Game`、`Room`、`Player`、`Item` 均达到 89% 以上。
+JaCoCo 统计：行覆盖率约 90%，核心类 `Game`、`Room`、`Player`、`Item` 均达到 89% 以上。
 
 运行方式：
 
@@ -227,11 +273,10 @@ java -jar target/world-of-zuul-1.0-SNAPSHOT.jar
 mvn exec:java              # 直接运行 Main
 ```
 
-游戏支持的命令：`go`、`help`、`look`、`take`、`drop`、`items`、`back`、`quit`。
+游戏支持的命令：`go`、`help`、`look`、`take`、`drop`、`items`、`eat`、`back`、`quit`。
 
 ## 七、后续可扩展方向
 
-1. 增加魔法饼干 `eat cookie`，动态提升玩家负重上限；
-2. 增加随机传送房间；
-3. 引入 Checkstyle 并在 GitHub Actions 中执行格式检查与自动化测试；
-4. 为游戏增加图形界面或存档功能。
+1. 引入 Checkstyle 并在 GitHub Actions 中执行格式检查；
+2. 增加更多房间与谜题，扩充地图规模；
+3. 为游戏增加图形界面或存档功能。
