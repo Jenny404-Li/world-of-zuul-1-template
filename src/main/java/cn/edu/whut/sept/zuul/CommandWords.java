@@ -9,7 +9,7 @@ import java.util.Map;
  * <p>命令对象在构造时一次性注册，游戏运行时通过命令词查表获取，
  * 因此新增命令只需要在这里增加一行注册代码。</p>
  *
- * @version 1.0
+ * @version 1.1
  */
 public class CommandWords
 {
@@ -23,6 +23,11 @@ public class CommandWords
     {
         commands.put("go", new GoCommand());
         commands.put("help", new HelpCommand());
+        commands.put("look", new LookCommand());
+        commands.put("take", new TakeCommand());
+        commands.put("drop", new DropCommand());
+        commands.put("items", new ItemsCommand());
+        commands.put("back", new BackCommand());
         commands.put("quit", new QuitCommand());
     }
 
